@@ -114,7 +114,21 @@ def items(body: str) -> list[tuple[list[str], str]]:
             cur = []
     if cur:
         out.append(" ".join(cur))
-    return [(BACKTICKED.findall(t), _clean(t)) for t in out]
+    return [(item_names(t), _clean(t)) for t in out]
+
+
+#: An item's head: the declarations it is about, before what it says of them ("`ucb K c`, `ucb'`: …").
+ITEM_HEAD = re.compile(r"^((?:`[^`]+`[\s,]*(?:and|or|;)?[\s,]*)+)(?::|—|–|\s-)\s")
+
+
+def item_names(text: str) -> list[str]:
+    """The names an item is about: those of its head, each the first word of its backquoted span (a
+    declaration is written with its arguments, `ucbAlgorithm K c`); without a head, every backquoted
+    name of the item."""
+    m = ITEM_HEAD.match(text.strip())
+    if m:
+        return [span.split()[0] for span in re.findall(r"`([^`]+)`", m.group(1)) if span.split()]
+    return BACKTICKED.findall(text)
 
 
 def first_sentence(text: str, limit: int = 160) -> str:

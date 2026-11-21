@@ -9,17 +9,21 @@ from pathlib import Path
 
 
 class Sources:
-    """The project's source files, read once each."""
+    """The project's source files, read once each. A dataset of several roots records a dependency's
+    paths relative to its package's directory, found under the checkout's ``.lake/packages``."""
 
     def __init__(self, root: Path | None):
         self.root = root
         self._files: dict[str, list[str] | None] = {}
+        packages = root / ".lake" / "packages" if root is not None else None
+        self._dirs = [] if root is None else [root] + (
+            sorted(d for d in packages.iterdir() if d.is_dir()) if packages.is_dir() else [])
 
     def lines(self, path: str) -> list[str] | None:
         if self.root is None:
             return None
         if path not in self._files:
-            p = self.root / path
+            p = next((d / path for d in self._dirs if (d / path).exists()), self.root / path)
             # Lines as Lean counts them: at "\n" only (`splitlines` also splits at form feeds and
             # Unicode line separators, which would shift every line number after them).
             self._files[path] = p.read_text(encoding="utf-8", errors="replace").split("\n") if p.exists() else None

@@ -166,3 +166,13 @@ class GraphTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestItemNames(unittest.TestCase):
+    def test_head_names(self):
+        from evidence_core.docs import item_names
+        # The head names the item is about, written with their arguments; not what its text mentions.
+        self.assertEqual(item_names("`Foo.ucb K c`, `ucb'`: the UCB algorithm, an `argmax` of `index`"), ["Foo.ucb", "ucb'"])
+        self.assertEqual(item_names("`bar` — the bar"), ["bar"])
+        # Without a head, every backquoted name.
+        self.assertEqual(item_names("In the namespace `Foo`, along `bar`:"), ["Foo", "bar"])

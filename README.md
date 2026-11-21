@@ -3,7 +3,7 @@
 Pure functions over datasets (S2) and evidence records (S3), both specified in
 [LeanTrustBuilders/specs](https://github.com/LeanTrustBuilders/specs): whether a review still applies,
 what changed underneath it, whether a claim is covered, what to review next, and everything a page
-shows about them. Python, standard library only.
+shows about them. Python 3.11 or later, standard library only.
 
 ## Install
 
@@ -12,7 +12,7 @@ pip install git+https://github.com/LeanTrustBuilders/evidence-core
 ```
 
 or run it from a checkout with `python3 -m evidence_core`. Releases are tagged `v<version>`: pin one
-with `git+https://github.com/LeanTrustBuilders/evidence-core@v0.16.1`.
+with `git+https://github.com/LeanTrustBuilders/evidence-core@v0.17.0`.
 
 ## What it computes
 
@@ -105,7 +105,12 @@ being their store's to set. The policy's `imported` switch says whether their re
 - `catalogs`: the catalogues a library keeps beside its code (subject trees, famous theorems, a
   bibliography), matched against the dataset;
 - `graphs`: the meaning and proof graphs summarized for readers who are not Lean experts: concepts and
-  results, what each is built from and used by, basic notions and routine proof steps.
+  results, what each is built from and used by, basic notions and routine proof steps;
+- `context`: what sources other than the library say about its declarations, each checked against
+  the dataset: a topics file (which folders of which library make up each subject), Literature Links
+  annotations (numbered results of works, and the declarations corresponding to them), the papers
+  built on the library, and plans (roadmaps of items). A dataset of several roots (several packages
+  extracted as one project) gives each package's roots.
 
 **Datasets.** `merge` adds a catalogue's dataset to that of the library it is about, so a site shows
 the catalogue's annotations and analysis on the library's declarations.

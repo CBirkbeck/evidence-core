@@ -51,6 +51,8 @@ def record_view(ev: Evidence, r: dict, s: st.Status, decl: str) -> dict:
     out = {"id": r["id"], "kind": r["kind"], "decl": decl, "at": r.get("at", ""), "by": by_view(r.get("by", {})),
            "url": rec.origin_url(r.get("origin")), "status": s.state, "applies": s.applies, "changed": s.changed,
            "defaultsChanged": s.defaults_changed,
+           "carried": ({"relation": s.carry.get("relation"), "via": s.carry.get("via"), "at": s.carry.get("at", "")}
+                       if s.carry else None),
            "hash": (subject.get("hashes") or {}).get("meaning", ""), "commit": subject.get("commit", ""),
            "renamedFrom": subject.get("name") if s.state == st.RENAMED else None,
            "state": ev.state(r["id"]), "supersededBy": ev.superseded_by.get(r["id"]),

@@ -51,6 +51,8 @@ class Status:
     #: Whether a tactic default of the declaration changed since the record (S3): only when the
     #: record's key and the dataset have the same defaults hasher.
     defaults_changed: bool = False
+    #: The carry the status follows, when the record was carried to a newer key (S3).
+    carry: dict | None = None
 
     @property
     def applies(self) -> bool:

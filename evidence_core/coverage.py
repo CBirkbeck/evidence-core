@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from .dataset import Dataset, Decl
 from . import records as rec
+from .bridges import latest_carries
 from . import status as st
 
 
@@ -32,11 +33,13 @@ class Policy:
     upstream: bool = False
     #: Count reviews from the stores this one imports (S3, "Imported records").
     imported: bool = True
+    #: Count reviews carried to the current version by a bridge (S3, "Carries").
+    carried: bool = True
 
 
 #: The policy's switches that decide whether a review counts (``upstream`` decides instead which
 #: declarations a claim requires), in the order of a policy's key.
-POLICY_SWITCHES = ("agents", "stale_underneath", "caveats", "authors", "imported")
+POLICY_SWITCHES = ("agents", "stale_underneath", "caveats", "authors", "imported", "carried")
 
 
 def policy_key(policy: Policy) -> str:
@@ -106,9 +109,14 @@ class Evidence:
         dropped: set[str] = set()
         decl_of: dict[str, str] = {}
         statuses: list[dict] = []
+        # a record's latest carry, held in the record's own store (S3)
+        carried = {t: c for t, c in latest_carries(ordered).items()
+                   if t in ev.by_id and ev.source.get(c.get("id", "")) == ev.source.get(t)}
         for r in ordered:
             kind, rid = r.get("kind"), r.get("id", "")
             imported = rid in ev.source
+            if kind == "carry":
+                continue
             if kind == "status":
                 if r.get("target"):
                     statuses.append(r)
@@ -133,8 +141,13 @@ class Evidence:
                     ev.by_decl.setdefault(name, []).append((r, st.Status(st.CURRENT, dataset.by_name.get(name))))
                     decl_of[rid] = name
                 continue
-            subject = r.get("subject") or {}
-            s = st.classify(subject, dataset, old.get(rec.key_commit(r)))
+            carry = carried.get(rid)
+            if carry is not None:
+                s = st.classify(carry["subject"], dataset, old.get(carry["subject"].get("commit", "")))
+                s.carry = carry
+            else:
+                subject = r.get("subject") or {}
+                s = st.classify(subject, dataset, old.get(rec.key_commit(r)))
             if imported and (s.decl is None or s.state in irrelevant):
                 dropped.add(rid)
                 continue
@@ -212,6 +225,8 @@ class Evidence:
                 continue
             if r.get("id") in self.source and not policy.imported:
                 continue
+            if s.carry is not None and not policy.carried:
+                continue
             out.append(r)
         return out
 
@@ -236,8 +251,7 @@ class Evidence:
     def why_uncounted(self, name: str, policy: Policy) -> str:
         """Why the current acceptances of an ``uncounted`` declaration do not count: ``agents`` (all by
         AI agents, which the policy does not count), ``authors`` (all by its authors), ``imported``
-        (all from imported stores), else
-        ``policy``."""
+        (all from imported stores), ``carried`` (all carried by a bridge), else ``policy``."""
         live = [r for r, s in self.records_on(name, "review")
                 if r.get("verdict") == "accept" and self.in_force(r, s)]
         if live and not policy.imported and all(r.get("id") in self.source for r in live):
@@ -246,6 +260,9 @@ class Evidence:
             return "agents"
         if live and not policy.authors and all(r.get("by", {}).get("involvement") == "author" for r in live):
             return "authors"
+        if not policy.carried and all(s.carry is not None for r, s in self.records_on(name, "review")
+                                      if r.get("verdict") == "accept" and self.in_force(r, s)):
+            return "carried"
         return "policy"
 
     def disagreement(self, name: str) -> bool:

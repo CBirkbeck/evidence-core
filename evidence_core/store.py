@@ -99,6 +99,8 @@ class Store:
             raise StoreError(f"{cfg_path}: rubric: {'; '.join(rb.errors(config['rubric']))}")
         if import_errors(config):
             raise StoreError(f"{cfg_path}: imports: {'; '.join(import_errors(config))}")
+        if bridges_errors(config):
+            raise StoreError(f"{cfg_path}: {'; '.join(bridges_errors(config))}")
         chunks = [(str(p.relative_to(root)), parse_records(p.read_text(encoding="utf-8"), str(p)))
                   for p in sorted(root.rglob("*.jsonl"))]
         records, conflicts = merge(chunks)
@@ -129,6 +131,16 @@ class Store:
     def rubric(self) -> rb.Rubric:
         """The rubric the store's forms ask for."""
         return rb.of_config(self.config)
+
+    @property
+    def bridges(self) -> list[dict]:
+        """The bridges repositories its carries may cite, each ``{repo, datasets}`` (S3)."""
+        return list(self.config.get("bridges") or [])
+
+    @property
+    def carrier(self) -> str | None:
+        """The GitHub login that makes its carries, if it takes any."""
+        return (self.config.get("carrier") or {}).get("id")
 
     @property
     def ids(self) -> set[str]:
@@ -184,6 +196,26 @@ def import_errors(config: dict) -> list[str]:
     return out
 
 
+def bridges_errors(config: dict) -> list[str]:
+    """What is wrong with a store's ``bridges`` (each ``{repo, datasets: {repo, tag, asset}}``) and
+    ``carrier`` (``{kind: "github", id}``), which go together."""
+    out = []
+    bridges, carrier = config.get("bridges"), config.get("carrier")
+    if bridges is None and carrier is None:
+        return []
+    if not isinstance(bridges, list) or not bridges:
+        out.append("`bridges` must list the bridges repositories")
+    else:
+        for n, b in enumerate(bridges):
+            if not isinstance(b, dict) or not isinstance(b.get("repo"), str) or not REPO.match(b["repo"]):
+                out.append(f"bridges #{n}: `repo` must be owner/name")
+            elif not isinstance(b.get("datasets"), dict) or "{commit" not in str(b["datasets"].get("tag", "")):
+                out.append(f"bridges #{n}: `datasets` must give a release `tag` template with {{commit12}}")
+    if not isinstance(carrier, dict) or carrier.get("kind") != "github" or not carrier.get("id"):
+        out.append('`carrier` must be {"kind": "github", "id": "<login>"}')
+    return out
+
+
 def import_specs(config: dict) -> list[dict]:
     """The stores ``config`` imports, each ``{repo, path, ref}``: ``path`` the store's directory in
     the repository (default ``evidence``), ``ref`` None for the repository's default branch."""
@@ -232,14 +264,20 @@ def with_imports(store: Store, cache: str | Path) -> Imported:
 
 
 def check(before: list[dict], after: list[dict], author: str | None = None,
-          may_write=None, rubrics: dict[str, rb.Rubric] | None = None) -> list[str]:
+          may_write=None, rubrics: dict[str, rb.Rubric] | None = None, carrier: str | None = None,
+          bridges: dict | None = None) -> list[str]:
     """What is wrong with a change of a store from ``before`` to ``after``: invalid records, records
     changed or removed, and new records whose identity is not the writer's.
 
     ``author`` is the GitHub login that made the change (a pull request's author): every new record
     must name it as ``by.identity``. ``may_write(record)``, when given, decides instead (an intake
     bot writes records for the accounts whose issues and comments it read). ``rubrics`` are the
-    rubrics, besides the standard one, whose axes new records are checked against."""
+    rubrics, besides the standard one, whose axes new records are checked against.
+
+    A new carry must be by ``carrier`` (the store's), carry a record of the store that is not a
+    comment, status or carry, and be valid (``bridges.verify_carry``) against the dataset
+    ``bridges[(via.repo, via.commit)]``: the datasets of the bridges repositories the store lists, at
+    the commits its new carries cite."""
     errs = []
     old = {r.get("id"): rec.canonical(r) for r in before}
     new = {r.get("id"): r for r in after}
@@ -260,7 +298,31 @@ def check(before: list[dict], after: list[dict], author: str | None = None,
             login = ((r.get("by") or {}).get("identity") or {}).get("id")
             if login != author:
                 errs.append(f"record {rid}: by {login or 'no GitHub account'}, but the change is by {author}")
+        if r.get("kind") == "carry":
+            errs += [f"record {rid}: {e}" for e in _carry_errors(r, new, carrier, bridges or {})]
     return errs
+
+
+def _carry_errors(c: dict, records: dict[str, dict], carrier: str | None, bridges: dict) -> list[str]:
+    from .bridges import verify_carry
+    login = ((c.get("by") or {}).get("identity") or {}).get("id")
+    if carrier is None:
+        return ["the store takes no carries (no `carrier`)"]
+    if login != carrier:
+        return [f"a carry by {login}, but the store's carrier is {carrier}"]
+    target = records.get(c.get("target", ""))
+    if target is None:
+        return [f"carries {c.get('target')}, which is not a record of the store"]
+    if target.get("kind") in ("comment", "status", "carry"):
+        return [f"carries a {target.get('kind')}"]
+    earlier = [r for r in records.values() if r.get("kind") == "carry" and r.get("target") == c["target"]
+               and (r.get("at", ""), r.get("id", "")) < (c.get("at", ""), c.get("id", ""))]
+    carried = max(earlier, key=lambda r: (r.get("at", ""), r.get("id", "")))["subject"] if earlier else target["subject"]
+    via = c.get("via") or {}
+    ds = bridges.get((via.get("repo"), via.get("commit")))
+    if ds is None:
+        return [f"no dataset of {via.get('repo')} at {via.get('commit')} to check the carry against"]
+    return verify_carry(c, carried, ds)
 
 
 def records_at(repo: str | Path, ref: str, store_dir: str = "evidence") -> list[dict]:

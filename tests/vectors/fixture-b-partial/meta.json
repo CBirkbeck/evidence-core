@@ -1,6 +1,6 @@
 {"toolchain": "leanprover/lean4:v4.37.0-rc1",
  "spec": "ltb-dataset/2",
- "producer": {"version": "0.15.0", "parts": 1, "name": "trust-extract"},
+ "producer": {"version": "0.16.0", "parts": 1, "name": "trust-extract"},
  "packages":
  [{"roots": ["Fixture"],
    "requires": ["TrustAnnotations", "lean4"],
@@ -8,10 +8,10 @@
    "name": "Fixture",
    "modules": 2},
   {"url": "https://github.com/LeanTrustBuilders/annotations",
-   "rev": "dd8b2bb5951cb2f6c7b9d4f93ac8a9bf5c5ed773",
+   "rev": "ca6e6e729eb118a2928c554d4a9f1b979dc09018",
    "requires": ["lean4"],
    "name": "TrustAnnotations",
-   "modules": 6},
+   "modules": 7},
   {"requires": [], "name": "lean4", "modules": 2484}],
  "modules": {"file": "modules.jsonl", "count": 2},
  "library":

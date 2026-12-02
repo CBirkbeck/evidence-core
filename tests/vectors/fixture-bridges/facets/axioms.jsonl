@@ -1,0 +1,3 @@
+{"axioms":[],"decl":"Fixture.Bridges.FromA.OLD.Fixture.double","sorry":false}
+{"axioms":["Classical.choice","Quot.sound","propext"],"decl":"Fixture.Bridges.FromA.bridge.Fixture.double","sorry":false}
+{"axioms":[],"decl":"Fixture.Bridges.FromA.goal.Fixture.double","sorry":false}

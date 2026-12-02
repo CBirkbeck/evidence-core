@@ -40,6 +40,17 @@ tactic that fills one of its subject's data arguments changed, as in `(μ : Meas
 volume_tac)`. The tactic is not part of the meaning, so the status does not move; the defaults hash
 sees it.
 
+**Carried records.** When a declaration was rewritten underneath but means the same, a **carry**
+(S3) gives a record a key at the new version, citing a **bridge**: a theorem that the old version
+equals the new one, in a bridges repository whose dataset records the goal, the bridge and the old
+version's copy (TrustAnnotations' `bridge_import`, `@[bridge]`). A record has the status of its
+latest carry's key, held in the record's own store; `Status.carry` is that carry. `bridges.goals`
+reads a bridges dataset's goals with what proves or refutes each, `bridges.open_goals` the open
+ones, and `bridges.verify_carry` checks a carry against the dataset its bridge is in: a bridge for
+the record's declaration from the record's meaning hash, an old copy with that hash, the new key in
+the dataset, and Lean's standard axioms only. Carries are made by a bot (`by.kind` `bot`), the
+store's `carrier`, and by nothing else.
+
 **Threads.** The records about a declaration read as threads: each review with the comments replying
 to it and the statuses about it. A problem or question is open until a status resolves it, and can be
 reopened; a review can be withdrawn by its author or superseded by a later review of the same
@@ -64,7 +75,8 @@ the rubrics known, and an axis of an unknown rubric is kept by its name.
 its `meaning` closure, the claim included, has an acceptance in force that the policy counts, and none
 has an open problem. The policy says whose reviews count: AI agents or not, authors or not,
 acceptances with caveats or not, acceptances stale underneath or not, reviews from imported stores
-or not, and whether upstream declarations must be reviewed too. Reviews are data; which ones count is the reader's choice.
+or not, carried reviews or not (counted by default), and whether upstream declarations must be
+reviewed too. Reviews are data; which ones count is the reader's choice.
 
 **The review queue:** unreviewed declarations in the claims' closures, ranked by how many claims rest
 on them, then by how many declarations use them.

@@ -13,7 +13,12 @@ Commands:
 * ``check-graph`` graph against hash over two datasets: declarations whose meaning hash and meaning
   graph disagree about whether something beneath them changed;
 * ``compare-rules`` two datasets of one commit under two rules: how their graphs differ;
-* ``migrate``   convert Reviewed-by ledgers, a Referee audit export, or trust marks to S3.
+* ``migrate``   convert Reviewed-by ledgers, a Referee audit export, or trust marks to S3;
+* ``carries``   the carries a bridges dataset justifies for a store's records, and with ``--write``
+  adds them (the store's carrier only);
+* ``open-bridges`` the goals of a bridges dataset that no theorem proves or refutes;
+* ``bridge-roots`` what needs a bridge after a library's update: the declarations rewritten under
+  those stale underneath.
 """
 from __future__ import annotations
 
@@ -62,13 +67,68 @@ def cmd_store_check(args) -> int:
     store = sto.Store.load(Path(args.repo) / args.store)
     after = store.records
     before = sto.records_at(args.repo, args.base, args.store) if args.base else []
-    errs = sto.check(before, after, author=args.author or None, rubrics={store.rubric.name: store.rubric})
+    bridges = {}
+    for d in args.bridges_dataset or []:
+        ds = Dataset.load(d)
+        repo = ds.meta.get("library", {}).get("repo", "")
+        if repo not in {b["repo"] for b in store.bridges}:
+            print(f"error: {d} is a dataset of {repo}, which the store does not list in `bridges`", file=sys.stderr)
+            return 1
+        bridges[(repo, ds.commit)] = ds
+    errs = sto.check(before, after, author=args.author or None, rubrics={store.rubric.name: store.rubric},
+                     carrier=store.carrier, bridges=bridges)
     for e in errs:
         print(f"error: {e}", file=sys.stderr)
     new = len({r["id"] for r in after} - {r["id"] for r in before})
     print(f"{len(after)} records, {new} new" + (f" since {args.base}" if args.base else "") +
           (f"; {len(errs)} problems" if errs else "; ok"))
     return 1 if errs else 0
+
+
+def cmd_carries(args) -> int:
+    from . import bridges as br
+    from datetime import datetime, timezone
+    store = sto.Store.load(Path(args.store))
+    if store.carrier is None:
+        print("error: the store takes no carries (no `carrier` in store.json)", file=sys.stderr)
+        return 1
+    bridges = Dataset.load(args.bridges_dataset)
+    repo = bridges.meta.get("library", {}).get("repo", "")
+    if repo not in {b["repo"] for b in store.bridges}:
+        print(f"error: {args.bridges_dataset} is a dataset of {repo}, which the store does not list", file=sys.stderr)
+        return 1
+    by = {"kind": "bot", "identity": {"kind": "github", "id": store.carrier}}
+    at = args.at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    carries = br.plan(store.records, Dataset.load(args.dataset), bridges, repo, by, at)
+    for c in carries:
+        print(f"{c['target']}  {c['subject']['name']}  via {c['via']['theorem']}")
+    if args.write:
+        store.add(carries)
+    print(f"{len(carries)} carries" + (" added" if args.write else ""))
+    return 0
+
+
+def cmd_open_bridges(args) -> int:
+    from . import bridges as br
+    goals = br.open_goals(Dataset.load(args.dataset))
+    if args.json:
+        print(json.dumps([{"goal": g.goal, "of": g.of, "old": g.old, "oldHash": g.old_hash,
+                           "relation": g.relation, "from": g.source} for g in goals], indent=1))
+    else:
+        for g in goals:
+            print(f"{g.of}  ({g.goal})")
+        print(f"{len(goals)} open")
+    return 0
+
+
+def cmd_bridge_roots(args) -> int:
+    from . import bridges as br
+    out = br.roots(Dataset.load(args.old), Dataset.load(args.new), set(args.package) if args.package else None)
+    if args.out:
+        Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
+    print("\n".join(out))
+    print(f"{len(out)} declarations to bridge", file=sys.stderr)
+    return 0
 
 
 def cmd_check_graph(args) -> int:
@@ -127,7 +187,7 @@ def cmd_compare_rules(args) -> int:
 def _policy(args) -> Policy:
     return Policy(agents=args.agents, stale_underneath=args.stale_underneath,
                       caveats=not args.no_caveats, authors=not args.no_authors,
-                      upstream=args.upstream, imported=not args.no_imported)
+                      upstream=args.upstream, imported=not args.no_imported, carried=not args.no_carried)
 
 
 def cmd_status(args) -> int:
@@ -298,6 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         q.add_argument("--no-authors", action="store_true", help="do not count authors' reviews")
         q.add_argument("--upstream", action="store_true", help="require upstream reviews too")
         q.add_argument("--no-imported", action="store_true", help="do not count reviews from imported stores")
+        q.add_argument("--no-carried", action="store_true", help="do not count reviews carried by a bridge")
         q.add_argument("--imports", help="where the stores that --records imports were fetched "
                                          "(evidence-store fetch-imports)")
 
@@ -377,7 +438,26 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--store", default="evidence", help="the store's directory in it")
     q.add_argument("--base", help="the revision before the change (default: check the store alone)")
     q.add_argument("--author", help="the GitHub login that made the change: new records must be by it")
+    q.add_argument("--bridges-dataset", action="append", metavar="DIR",
+                   help="the dataset of a bridges repository at a commit new carries cite (repeatable)")
     q.set_defaults(fn=cmd_store_check)
+    q = sub.add_parser("carries", help="the carries a bridges dataset justifies for a store's records")
+    q.add_argument("--store", default="evidence", help="the store's directory")
+    q.add_argument("--dataset", required=True, help="the library's dataset at its current commit")
+    q.add_argument("--bridges-dataset", required=True, help="the dataset of a bridges repository the store lists")
+    q.add_argument("--at", help="the carries' time (default: now)")
+    q.add_argument("--write", action="store_true", help="add them to the store")
+    q.set_defaults(fn=cmd_carries)
+    q = sub.add_parser("open-bridges", help="the goals of a bridges dataset that nothing settles")
+    q.add_argument("dataset", help="the bridges repository's dataset")
+    q.add_argument("--json", action="store_true")
+    q.set_defaults(fn=cmd_open_bridges)
+    q = sub.add_parser("bridge-roots", help="what needs a bridge after a library's update")
+    q.add_argument("--old", required=True, help="the library's dataset before the update")
+    q.add_argument("--new", required=True, help="its dataset after")
+    q.add_argument("--package", action="append", help="keep to the declarations of this package (repeatable)")
+    q.add_argument("--out", help="write them as a JSON list")
+    q.set_defaults(fn=cmd_bridge_roots)
 
     q = sub.add_parser("merge", help="add a catalogue's dataset to the dataset of the library it is about")
     q.add_argument("--dataset", required=True, help="the library's dataset")

@@ -31,7 +31,9 @@ from typing import Iterable
 from . import rubric as rb
 
 SCHEMA = "ltb-evidence/2"
-KINDS = ("review", "comment", "status", "test", "challenge", "named")
+KINDS = ("review", "comment", "status", "test", "challenge", "named", "carry")
+#: How a carry's bridge relates the old version to the new (S3).
+RELATIONS = ("defeq", "eq", "iff", "on-domain", "up-to")
 VERDICTS = ("accept", "problem", "question")
 ASPECTS = ("definition", "statement", "instance")
 CHECK_STATES = ("checked", "unchecked", "na")
@@ -42,7 +44,7 @@ STATE_TARGETS = {"fixed": ("problem",), "intended": ("problem",), "invalid": ("p
                  "declined": ("challenge",), "reopened": ("problem", "question", "challenge"),
                  "withdrawn": ("accept", "problem", "question", "test", "challenge", "named")}
 NAMED_WHAT = ("result", "definition")
-REVIEWER_KINDS = ("person", "agent")
+REVIEWER_KINDS = ("person", "agent", "bot")
 IDENTITY_KINDS = ("github",)
 INVOLVEMENT = ("author", "contributor", "outsider", "unknown")
 
@@ -227,6 +229,18 @@ def validate(record: dict, rubrics: dict[str, rb.Rubric] | None = None) -> list[
             errs.append("a test listed by an agent says what it checks (text)")
     elif kind == "challenge":
         need("text")
+    elif kind == "carry":
+        need("target")
+        if need("subject"):
+            for k in ("name", "commit"):
+                need(k, record["subject"], "subject.")
+            if not (record["subject"].get("hashes") or {}).get("meaning"):
+                errs.append("missing subject.hashes.meaning")
+        if record.get("relation") not in RELATIONS:
+            errs.append(f"relation must be one of {RELATIONS}")
+        if need("via"):
+            for k in ("repo", "commit", "theorem"):
+                need(k, record["via"], "via.")
     elif kind == "named":
         need("name")
         if record.get("what", "result") not in NAMED_WHAT:
@@ -275,8 +289,10 @@ def _by_errors(record: dict) -> list[str]:
             errs.append(f"by.identity.kind must be one of {IDENTITY_KINDS}")
         elif not ident.get("id"):
             errs.append("by.identity.id is required")
-    if by.get("kind") == "person" and ident is None:
-        errs.append("a person is identified by a GitHub account (by.identity)")
+    if by.get("kind") in ("person", "bot") and ident is None:
+        errs.append(f"a {by.get('kind')} is identified by a GitHub account (by.identity)")
+    if (by.get("kind") == "bot") != (record.get("kind") == "carry"):
+        errs.append("carries are made by a bot, and a bot makes carries only")
     if by.get("kind") == "agent":
         agent = by.get("agent")
         if not isinstance(agent, dict) or not agent.get("tool"):

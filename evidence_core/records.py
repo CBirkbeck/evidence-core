@@ -239,8 +239,13 @@ def validate(record: dict, rubrics: dict[str, rb.Rubric] | None = None) -> list[
         if record.get("relation") not in RELATIONS:
             errs.append(f"relation must be one of {RELATIONS}")
         if need("via"):
-            for k in ("repo", "commit", "theorem"):
+            for k in ("repo", "commit"):
                 need(k, record["via"], "via.")
+            via = record["via"]
+            if ("theorem" in via) == ("bridges" in via):
+                errs.append("via names a theorem (a goal on the declaration) or bridges (restored), not both")
+            elif "bridges" in via and (not isinstance(via["bridges"], list) or not via["bridges"]):
+                errs.append("via.bridges is the list of bridges the declaration rests on")
     elif kind == "named":
         need("name")
         if record.get("what", "result") not in NAMED_WHAT:

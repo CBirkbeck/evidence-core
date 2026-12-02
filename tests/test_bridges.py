@@ -1,6 +1,7 @@
 """Bridges and carries, against the extractor's fixture: `tests/vectors/fixture-bridges` is the dataset
 of a module of version B that rebuilds version A's `double` (`n + n`; B has `2 * n`) with
-`bridge_import`, states the goal `∀ n, OLD.double n = double n`, and proves it with `@[bridge]`
+`bridge_import`, states the goal `∀ n, OLD.double n = double n`, and proves it with `@[bridge]`;
+`tests/vectors/fixture-restored` is version B with that module, extracted with `--restored`
 (LeanTrustBuilders/extractor, `test/run.sh vectors-dir`).
 
 Run with ``python3 -m unittest discover -s tests``.
@@ -42,6 +43,49 @@ class GoalTests(unittest.TestCase):
     def test_the_old_copy_is_the_old_version(self):
         self.assertEqual(BR.by_name[NS + "OLD.Fixture.double"].meaning, A.by_name[F + "double"].meaning)
         self.assertNotEqual(B.by_name[F + "double"].meaning, A.by_name[F + "double"].meaning)
+
+
+RS = Dataset.load(VECTORS / "fixture-restored")
+RVIA = {"repo": "test/fixture", "commit": "C", "bridges": [NS + "bridge.Fixture.double"]}
+
+
+class RestoredTests(unittest.TestCase):
+    """`fixture-restored`: version B with `double`'s bridge, extracted with `--restored`: what rests on
+    `double` has, with `double` keeping its old hash, its version A hash."""
+
+    def test_the_facet(self):
+        for n in ("double_triple", "double_zero"):
+            row = br.restored(RS, F + n)
+            self.assertEqual(row["hash"], A.by_name[F + n].meaning)
+            self.assertNotEqual(row["hash"], B.by_name[F + n].meaning)
+            self.assertEqual((row["defeq"], [b["of"] for b in row["bridges"]]), (False, [F + "double"]))
+        self.assertIsNone(br.restored(RS, F + "triple"))
+
+    def test_plan_and_verify(self):
+        records = [review("double_triple"), review("double_zero"), review("double"), review("triple")]
+        carries = {c["subject"]["name"]: c for c in br.plan(records, B, RS, "test/fixture", BOT, AT)}
+        self.assertEqual(set(carries), {F + "double_triple", F + "double_zero", F + "double"})
+        c = carries[F + "double_triple"]
+        self.assertEqual((c["via"], c["relation"]), (RVIA, "eq"))
+        self.assertEqual(carries[F + "double"]["via"]["theorem"], NS + "bridge.Fixture.double")
+        for r in records[:3]:
+            c = carries[r["subject"]["name"]]
+            self.assertEqual((validate(c), br.verify_carry(c, r["subject"], RS)), ([], []))
+        ev = Evidence.resolve(records + list(carries.values()), B)
+        [(_, s)] = ev.records_on(F + "double_triple", "review")
+        self.assertEqual((s.state, s.carry["relation"]), (st.CURRENT, "eq"))
+
+    def test_what_a_restored_carry_must_match(self):
+        r = review("double_triple")
+        c = br.carry(r, r["subject"], B.by_name[F + "double_triple"], B, RVIA, "defeq", BOT, AT)
+        self.assertEqual(br.verify_carry(c, r["subject"], RS), ["the carry says defeq, its bridges give eq"])
+        c = br.carry(r, r["subject"], B.by_name[F + "double_triple"], B, dict(RVIA, bridges=["x"]), "eq", BOT, AT)
+        self.assertIn("the carry cites", br.verify_carry(c, r["subject"], RS)[0])
+        t = review("triple")
+        c = br.carry(t, t["subject"], B.by_name[F + "triple"], B, RVIA, "eq", BOT, AT)
+        self.assertEqual(br.verify_carry(c, t["subject"], RS), [F + "triple rests on no bridged root in the cited dataset"])
+        both = dict(RVIA, theorem="x")
+        self.assertTrue(any("not both" in e for e in validate(rec.with_id(dict(c, via=both)))))
 
 
 class RootsTests(unittest.TestCase):

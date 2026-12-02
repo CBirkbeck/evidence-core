@@ -7,14 +7,19 @@ old meaning hash; a theorem marked ``@[bridge]`` proves a goal, one marked ``@[b
 negation. The repository's dataset (S2) carries the annotations as facets, and each ``OLD`` copy as a
 node with its meaning hash.
 
-A **carry** (S3) gives a record a key at the new version, citing the bridge that justifies it. It is
-valid when, in the cited bridges dataset:
+A **carry** (S3) gives a record a key at the new version, citing the bridges that justify it, in
+one of two forms, each checked against the cited bridges dataset:
 
-* the theorem is a bridge for a goal on the record's declaration (``of``);
-* the goal's old hash is the meaning hash of the key carried (the record's, or its latest carry's);
-* the ``OLD`` copy has that hash: it is the old version itself;
-* the declaration has, there, the meaning hash of the carry's new key;
-* the theorem rests on Lean's standard axioms only.
+* **a goal on the record's declaration** (``via.theorem``): the theorem is a bridge for a goal on the
+  declaration, from the meaning hash of the key carried (the record's, or its latest carry's); the
+  ``OLD`` copy has that hash, so it is the old version itself; the theorem rests on Lean's standard
+  axioms only;
+* **restored** (``via.bridges``): the dataset's ``bridge.restored`` facet (trust-extract
+  ``--restored``) gives the declaration, with the roots its bridges prove equal keeping their old
+  hashes, the meaning hash of the key carried: it differs from the version carried only at those
+  roots. The relation is ``defeq`` when every one of them is definitionally equal, else ``eq``.
+
+In both, the declaration has, there, the meaning hash of the carry's new key.
 """
 from __future__ import annotations
 
@@ -37,11 +42,6 @@ class Goal:
     old_hash: str
     relation: str
     source: dict
-    #: A goal for something rebuilt in between (TrustAnnotations' `bridge_rebuild`), which the goals of
-    #: reviewed declarations are proved from; it carries no record.
-    helper: bool = False
-    #: Lowest first: the order in which the goals rest on one another.
-    order: int = 0
     bridges: list[str] = field(default_factory=list)
     refutations: list[str] = field(default_factory=list)
 
@@ -60,8 +60,7 @@ def goals(ds: Dataset) -> dict[str, Goal]:
     out: dict[str, Goal] = {}
     for decl, p in _entries(ds, "bridge_goal"):
         out[decl] = Goal(goal=decl, of=p.get("of", ""), old=p.get("old", ""), old_hash=p.get("oldHash", ""),
-                         relation=p.get("relation", "eq"), source=p.get("from", {}),
-                         helper=bool(p.get("helper", False)), order=int(p.get("order", 0)))
+                         relation=p.get("relation", "eq"), source=p.get("from", {}))
     for decl, p in _entries(ds, "bridge"):
         if p.get("goal") in out:
             out[p["goal"]].bridges.append(decl)
@@ -71,10 +70,16 @@ def goals(ds: Dataset) -> dict[str, Goal]:
     return out
 
 
-def open_goals(ds: Dataset, helpers: bool = True) -> list[Goal]:
-    """The goals neither proved nor refuted: the list of open bridges (without the helper goals, unless
-    ``helpers``)."""
-    return sorted((g for g in goals(ds).values() if g.open and (helpers or not g.helper)), key=lambda g: g.goal)
+def open_goals(ds: Dataset) -> list[Goal]:
+    """The goals neither proved nor refuted: the list of open bridges."""
+    return sorted((g for g in goals(ds).values() if g.open), key=lambda g: g.goal)
+
+
+def restored(ds: Dataset, name: str) -> dict | None:
+    """The ``bridge.restored`` row of a declaration: its hash with the bridged roots keeping their old
+    hashes, ``defeq``, and the ``bridges`` (``{theorem, of, oldHash, defeq}``) of the roots it rests on."""
+    rows = ds.facet("bridge.restored").get(name)
+    return rows[0] if rows else None
 
 
 def axioms_of(ds: Dataset, name: str) -> tuple[set[str], bool] | None:
@@ -92,6 +97,8 @@ def verify_carry(carry: dict, carried: dict, bridges: Dataset) -> list[str]:
     if (carried.get("hasher") or {}).get("meaning") != bridges.hasher.get("meaning"):
         return [f"the key carried is by hasher {(carried.get('hasher') or {}).get('meaning')}, "
                 f"the bridges dataset by {bridges.hasher.get('meaning')}"]
+    if "bridges" in (carry.get("via") or {}):
+        return _verify_restored(carry, carried, bridges)
     theorem = (carry.get("via") or {}).get("theorem", "")
     by_bridge = {t: g for g in goals(bridges).values() for t in g.bridges}
     g = by_bridge.get(theorem)
@@ -155,6 +162,28 @@ def roots(old: Dataset, new: Dataset, packages: set[str] | None = None, metaprog
     return sorted(out)
 
 
+def _verify_restored(carry: dict, carried: dict, bridges: Dataset) -> list[str]:
+    name, was = carried.get("name"), (carried.get("hashes") or {}).get("meaning")
+    row = restored(bridges, name)
+    if row is None:
+        return [f"{name} rests on no bridged root in the cited dataset"]
+    errs = []
+    if row["hash"] != was:
+        errs.append(f"{name}'s hash with its bridged roots restored is {row['hash']}, the key carried has {was}: "
+                    "something else changed beneath it")
+    used = sorted(b["theorem"] for b in row.get("bridges", []))
+    if sorted(carry["via"]["bridges"]) != used:
+        errs.append(f"the carry cites {sorted(carry['via']['bridges'])}, the declaration rests on {used}")
+    relation = "defeq" if row.get("defeq") else "eq"
+    if carry.get("relation") != relation:
+        errs.append(f"the carry says {carry.get('relation')}, its bridges give {relation}")
+    new = bridges.by_name.get(name)
+    now = ((carry.get("subject") or {}).get("hashes") or {}).get("meaning")
+    if new is None or new.meaning != now:
+        errs.append(f"{name} has meaning hash {new.meaning if new else None} in the bridges dataset, the carry says {now}")
+    return errs
+
+
 def carry(target: dict, carried: dict, decl, dataset: Dataset, via: dict, relation: str, by: dict,
           at: str) -> dict:
     """A carry of the record ``target``, whose key ``carried`` (its subject, or its latest carry's)
@@ -173,6 +202,7 @@ def plan(records: list[dict], now: Dataset, bridges: Dataset, repo: str, by: dic
     from .status import classify, CURRENT
     proved = {(g.of, g.old_hash): g for g in goals(bridges).values() if g.bridges}
     latest = latest_carries(records)
+    restored_rows = bridges.facet("bridge.restored")
     out = []
     for r in records:
         if r.get("kind") in ("comment", "status", "carry") or not r.get("subject") or not r.get("id"):
@@ -180,13 +210,21 @@ def plan(records: list[dict], now: Dataset, bridges: Dataset, repo: str, by: dic
         carried = latest[r["id"]]["subject"] if r["id"] in latest else r["subject"]
         if classify(carried, now).state == CURRENT:
             continue
-        g = proved.get((carried.get("name"), (carried.get("hashes") or {}).get("meaning")))
-        decl = now.by_name.get(g.of) if g else None
-        there = bridges.by_name.get(g.of) if g else None
+        name, was = carried.get("name"), (carried.get("hashes") or {}).get("meaning")
+        decl, there = now.by_name.get(name), bridges.by_name.get(name)
         if decl is None or there is None or there.meaning != decl.meaning:
             continue
-        via = {"repo": repo, "commit": bridges.commit, "theorem": g.bridges[0]}
-        c = carry(r, carried, decl, now, via, g.relation, by, at)
+        g = proved.get((name, was))
+        row = (restored_rows.get(name) or [None])[0]
+        if g is not None:
+            via, relation = {"repo": repo, "commit": bridges.commit, "theorem": g.bridges[0]}, g.relation
+        elif row is not None and row["hash"] == was:
+            via = {"repo": repo, "commit": bridges.commit,
+                   "bridges": sorted(b["theorem"] for b in row.get("bridges", []))}
+            relation = "defeq" if row.get("defeq") else "eq"
+        else:
+            continue
+        c = carry(r, carried, decl, now, via, relation, by, at)
         if not verify_carry(c, carried, bridges):
             out.append(c)
     return out

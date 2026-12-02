@@ -112,11 +112,22 @@ def verify_carry(carry: dict, carried: dict, bridges: Dataset) -> list[str]:
     return errs
 
 
-def roots(old: Dataset, new: Dataset, packages: set[str] | None = None) -> list[str]:
+#: Modules of Lean's own implementation (elaborator, compiler): a declaration that rests on them is a
+#: metaprogram (a tactic, an elaborator, a macro), not mathematics.
+LEAN_IMPLEMENTATION = ("Lean.",)
+
+
+def is_metaprogram(ds: Dataset, name: str) -> bool:
+    return any(d.module.startswith(LEAN_IMPLEMENTATION) for d in ds.closure(name, "meaning", include_self=False))
+
+
+def roots(old: Dataset, new: Dataset, packages: set[str] | None = None, metaprograms: bool = False) -> list[str]:
     """What needs a bridge after a library's update from ``old`` to ``new`` (two of its datasets): the
     declarations rewritten (local hash changed) in the old meaning closures of the project
     declarations stale underneath, kept to ``packages`` when given (``mathlib``, ``lean4``). A
-    declaration removed has nothing to bridge to, and is left out."""
+    declaration removed has nothing to bridge to, and is left out. So are the metaprograms, unless
+    ``metaprograms``: what Lean's implementation rewrote under a tactic is no mathematics to carry a
+    review across."""
     from .status import changed_underneath
     for k in ("meaning", "local"):
         if old.hasher.get(k) != new.hasher.get(k):
@@ -128,6 +139,8 @@ def roots(old: Dataset, new: Dataset, packages: set[str] | None = None) -> list[
             continue
         now = new.by_name.get(d.name)
         if now is None or now.meaning == d.meaning or now.local != d.local:
+            continue
+        if not metaprograms and is_metaprogram(old, d.name):
             continue
         for n in changed_underneath(d.name, new, old):
             if n in new.by_name and (packages is None or old.by_name[n].package in packages):

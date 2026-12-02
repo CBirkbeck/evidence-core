@@ -37,6 +37,11 @@ class Goal:
     old_hash: str
     relation: str
     source: dict
+    #: A goal for something rebuilt in between (TrustAnnotations' `bridge_rebuild`), which the goals of
+    #: reviewed declarations are proved from; it carries no record.
+    helper: bool = False
+    #: Lowest first: the order in which the goals rest on one another.
+    order: int = 0
     bridges: list[str] = field(default_factory=list)
     refutations: list[str] = field(default_factory=list)
 
@@ -55,7 +60,8 @@ def goals(ds: Dataset) -> dict[str, Goal]:
     out: dict[str, Goal] = {}
     for decl, p in _entries(ds, "bridge_goal"):
         out[decl] = Goal(goal=decl, of=p.get("of", ""), old=p.get("old", ""), old_hash=p.get("oldHash", ""),
-                         relation=p.get("relation", "eq"), source=p.get("from", {}))
+                         relation=p.get("relation", "eq"), source=p.get("from", {}),
+                         helper=bool(p.get("helper", False)), order=int(p.get("order", 0)))
     for decl, p in _entries(ds, "bridge"):
         if p.get("goal") in out:
             out[p["goal"]].bridges.append(decl)
@@ -65,9 +71,10 @@ def goals(ds: Dataset) -> dict[str, Goal]:
     return out
 
 
-def open_goals(ds: Dataset) -> list[Goal]:
-    """The goals neither proved nor refuted: the list of open bridges."""
-    return sorted((g for g in goals(ds).values() if g.open), key=lambda g: g.goal)
+def open_goals(ds: Dataset, helpers: bool = True) -> list[Goal]:
+    """The goals neither proved nor refuted: the list of open bridges (without the helper goals, unless
+    ``helpers``)."""
+    return sorted((g for g in goals(ds).values() if g.open and (helpers or not g.helper)), key=lambda g: g.goal)
 
 
 def axioms_of(ds: Dataset, name: str) -> tuple[set[str], bool] | None:

@@ -16,6 +16,10 @@ code, it is:
   ``hasher.meaning`` or ``hasher.local``);
 * ``unknown``: the record has no meaning hash to compare (for example, migrated from a tool that
   did not record one).
+
+Whatever the status, it notes when a **default changed**: the tactic that fills one of the
+declaration's data arguments (``(μ : Measure α := by volume_tac)``) is not part of its meaning, but
+the defaults hash (``ltb-defaults/1``) sees it, when the record's key has one.
 """
 from __future__ import annotations
 
@@ -44,6 +48,9 @@ class Status:
     decl: Decl | None = None
     #: For ``stale-underneath`` with an old dataset: the dependencies that were rewritten.
     changed: list[str] = field(default_factory=list)
+    #: Whether a tactic default of the declaration changed since the record (S3): only when the
+    #: record's key and the dataset have the same defaults hasher.
+    defaults_changed: bool = False
 
     @property
     def applies(self) -> bool:
@@ -74,20 +81,31 @@ def classify(subject: dict, dataset: Dataset, old: Dataset | None = None) -> Sta
     if not hasher_compatible(subject, dataset):
         return Status(INCOMPARABLE, decl=current)
     if current is not None:
+        moved = defaults_changed(subject, dataset, current)
         if current.meaning == meaning:
-            return Status(CURRENT, decl=current)
+            return Status(CURRENT, decl=current, defaults_changed=moved)
         if local and current.local == local:
-            return Status(STALE_UNDERNEATH, decl=current,
+            return Status(STALE_UNDERNEATH, decl=current, defaults_changed=moved,
                           changed=changed_underneath(name, dataset, old) if old else [])
-        return Status(STALE, decl=current)
+        return Status(STALE, decl=current, defaults_changed=moved)
     if subject.get("module") in dataset.unavailable:
         return Status(UNAVAILABLE)
     candidates = dataset.by_meaning.get(meaning, [])
     if len(candidates) > 1:
         candidates = [d for d in candidates if aspect_of(d) == subject.get("aspect")]
     if len(candidates) == 1:
-        return Status(RENAMED, decl=candidates[0])
+        return Status(RENAMED, decl=candidates[0],
+                      defaults_changed=defaults_changed(subject, dataset, candidates[0]))
     return Status(ORPHANED)
+
+
+def defaults_changed(subject: dict, dataset: Dataset, decl: Decl) -> bool:
+    """Whether ``decl``'s defaults hash differs from the one ``subject`` recorded, both by the same
+    defaults hasher (S1): a tactic that fills one of its data arguments changed."""
+    was = (subject.get("hashes") or {}).get("defaults")
+    hasher = (subject.get("hasher") or {}).get("defaults")
+    return bool(was and decl.defaults and hasher and hasher == dataset.hasher.get("defaults")
+                and was != decl.defaults)
 
 
 def changed_underneath(name: str, new: Dataset, old: Dataset, notion: str = "meaning") -> list[str]:

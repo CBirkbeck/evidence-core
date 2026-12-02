@@ -139,14 +139,24 @@ def aspect_of(decl) -> str:
 
 def subject_from_decl(decl, dataset, aspect: str | None = None) -> dict:
     """The S1 key of a dataset node, as a record's ``subject``: without the content hash, which
-    decides nothing about a record (S1)."""
+    decides nothing about a record (S1). The defaults hash, when the dataset has one, lets a
+    record's status say that a default changed."""
+    keys = ("meaning", "local", "defaults")
     return {
         "name": decl.name, "module": decl.module, "package": decl.package,
         "commit": dataset.commit, "toolchain": dataset.toolchain,
-        "hasher": {"meaning": dataset.hasher.get("meaning"), "local": dataset.hasher.get("local")},
-        "hashes": {k: v for k, v in (("meaning", decl.meaning), ("local", decl.local)) if v},
+        "hasher": {k: dataset.hasher[k] for k in keys if dataset.hasher.get(k)},
+        "hashes": {k: v for k, v in (("meaning", decl.meaning), ("local", decl.local),
+                                     ("defaults", decl.defaults)) if v},
         "aspect": aspect or aspect_of(decl),
     }
+
+
+def key_commit(record: dict) -> str:
+    """The commit its subject's key was taken at: ``subject.commit``, or ``migration.hashes_from``
+    when the hashes were taken at another commit (S3), as for a record re-keyed under a new hasher."""
+    return ((record.get("migration") or {}).get("hashes_from")
+            or (record.get("subject") or {}).get("commit", ""))
 
 
 def readable(record: dict) -> bool:

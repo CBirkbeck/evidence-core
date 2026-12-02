@@ -9,8 +9,9 @@ A dataset is a directory written by ``trust-extract``:
 
 Edge files and facets are read lazily, on first use.
 
-The meaning and local hashes are those of the rule ``ltb-meaning/1`` (MeaningGraph's, from the walk
-that draws the ``meaning`` graph). Since ``ltb-dataset/2`` the content hash is the same walk's with
+The meaning and local hashes are those of the rule (``ltb-meaning/2``, MeaningGraph's, from the walk
+that draws the ``meaning`` graph), and so is the defaults hash (``ltb-defaults/1``), which says which
+tactics fill a declaration's data arguments. Since ``ltb-dataset/2`` the content hash is the same walk's with
 proofs kept (``ltb-content/1``); before, it was semantic_hash's proof-relevant hash. Content hashes
 are compared only between datasets with the same ``content_hasher``.
 """
@@ -39,6 +40,8 @@ class Decl:
     meaning: str | None
     content: str | None
     local: str | None
+    #: The defaults hash (``ltb-defaults/1``): which tactics fill its data arguments.
+    defaults: str | None = None
 
     @property
     def is_project(self) -> bool:
@@ -50,7 +53,8 @@ class Decl:
         return cls(id=d["id"], name=d["name"], module=d.get("module", ""),
                    package=d.get("package", ""), scope=d.get("scope", "project"),
                    kind=d.get("kind", ""), is_prop=bool(d.get("isProp", False)),
-                   meaning=h.get("meaning"), content=h.get("content"), local=h.get("local"))
+                   meaning=h.get("meaning"), content=h.get("content"), local=h.get("local"),
+                   defaults=h.get("defaults"))
 
 
 @dataclass

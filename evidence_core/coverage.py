@@ -121,7 +121,7 @@ class Evidence:
                 name = decl_of.get(target or "")
                 subject = r.get("subject")
                 if name is None and subject:
-                    s = st.classify(subject, dataset, old.get(subject.get("commit", "")))
+                    s = st.classify(subject, dataset, old.get(rec.key_commit(r)))
                     if s.decl is not None and not (imported and s.state in irrelevant):
                         name = s.decl.name
                 if name is None and imported:
@@ -134,7 +134,7 @@ class Evidence:
                     decl_of[rid] = name
                 continue
             subject = r.get("subject") or {}
-            s = st.classify(subject, dataset, old.get(subject.get("commit", "")))
+            s = st.classify(subject, dataset, old.get(rec.key_commit(r)))
             if imported and (s.decl is None or s.state in irrelevant):
                 dropped.add(rid)
                 continue

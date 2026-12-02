@@ -1,5 +1,6 @@
 {"decl":"Fixture.triple","refs":[[20,23,"Nat"],[27,30,"Nat"]],"text":"Fixture.triple (n : Nat) : Nat"}
 {"decl":"Fixture.not_isSmall_twelve","refs":[[29,30,"Not"],[30,45,"Fixture.IsSmall"]],"text":"Fixture.not_isSmall_twelve : ¬Fixture.IsSmall 12"}
+{"decl":"Fixture.bump","refs":[[18,21,"Nat"],[39,42,"Nat"]],"text":"Fixture.bump (n : Nat := by exact 3) : Nat"}
 {"decl":"Fixture.double","refs":[[20,23,"Nat"],[27,30,"Nat"]],"text":"Fixture.double (n : Nat) : Nat"}
 {"decl":"Fixture.triple_three'","refs":[[24,38,"Fixture.triple"],[41,42,"Eq"]],"text":"Fixture.triple_three' : Fixture.triple 3 = 9"}
 {"decl":"Fixture.double_zero","refs":[[22,23,"Fixture.double"],[25,26,"Eq"]],"text":"Fixture.double_zero : 𝟚0 = 0"}
@@ -13,8 +14,11 @@
 {"decl":"Fixture.one","refs":[[14,25,"Fixture.Pos"]],"text":"Fixture.one : Fixture.Pos"}
 {"decl":"Fixture.instInhabitedPos","refs":[[27,36,"Inhabited"],[37,48,"Fixture.Pos"]],"text":"Fixture.instInhabitedPos : Inhabited Fixture.Pos"}
 {"decl":"Fixture.triple_pos","refs":[[24,27,"Nat"],[36,37,"LT.lt"],[45,46,"LT.lt"],[47,61,"Fixture.triple"]],"text":"Fixture.triple_pos (n : Nat) (h : 0 < n) : 0 < Fixture.triple n"}
+{"decl":"Fixture.Bounded","refs":[],"text":"Fixture.Bounded : Type"}
 {"decl":"Fixture.«term𝟚_»","refs":[[19,35,"Lean.ParserDescr"]],"text":"Fixture.«term𝟚_» : Lean.ParserDescr"}
 {"decl":"Fixture.double_two","refs":[[21,22,"Fixture.double"],[24,25,"Eq"]],"text":"Fixture.double_two : 𝟚2 = 4"}
+{"decl":"Array.empty","refs":[[31,36,"Array"]],"text":"Array.empty.{u} {α : Type u} : Array α"}
+{"decl":"Array.push","refs":[[33,38,"Array"],[52,57,"Array"]],"text":"Array.push.{u} {α : Type u} (a : Array α) (v : α) : Array α"}
 {"decl":"Bool","refs":[],"text":"Bool : Type"}
 {"decl":"Decidable","refs":[],"text":"Decidable (p : Prop) : Type"}
 {"decl":"Decidable.byContradiction","refs":[[44,53,"Decidable"],[62,63,"Not"],[67,72,"False"]],"text":"Decidable.byContradiction {p : Prop} [dec : Decidable p] (h : ¬p → False) : p"}
@@ -37,6 +41,7 @@
 {"decl":"LT","refs":[],"text":"LT.{u} (α : Type u) : Type u"}
 {"decl":"Lean.Name.mkStr1","refs":[[23,29,"String"],[33,42,"Lean.Name"]],"text":"Lean.Name.mkStr1 (s₁ : String) : Lean.Name"}
 {"decl":"Lean.Name.mkStr2","refs":[[26,32,"String"],[36,45,"Lean.Name"]],"text":"Lean.Name.mkStr2 (s₁ s₂ : String) : Lean.Name"}
+{"decl":"Lean.Name.mkStr4","refs":[[32,38,"String"],[42,51,"Lean.Name"]],"text":"Lean.Name.mkStr4 (s₁ s₂ s₃ s₄ : String) : Lean.Name"}
 {"decl":"Lean.Omega.Coeffs.ofList","refs":[[31,35,"List"],[36,39,"Int"],[43,60,"Lean.Omega.Coeffs"]],"text":"Lean.Omega.Coeffs.ofList (xs : List Int) : Lean.Omega.Coeffs"}
 {"decl":"Lean.Omega.Constraint","refs":[],"text":"Lean.Omega.Constraint : Type"}
 {"decl":"Lean.Omega.Constraint.addInequality_sat","refs":[[45,48,"Int"],[57,74,"Lean.Omega.Coeffs"],[83,84,"HAdd.hAdd"],[87,90,"Lean.Omega.Coeffs.dot"],[93,94,"GE.ge"],[118,122,"Option.some"],[124,125,"Neg.neg"],[143,147,"Option.none"],[150,154,"Lean.Omega.Constraint.sat'"],[159,160,"Eq"],[161,165,"Bool.true"]],"text":"Lean.Omega.Constraint.addInequality_sat {c : Int} {x y : Lean.Omega.Coeffs} (w : c + x.dot y ≥ 0) :\n  { lowerBound := some (-c), upperBound := none }.sat' x y = true"}
@@ -57,6 +62,9 @@
 {"decl":"Lean.Omega.LinearCombo.sub_eval","refs":[[41,63,"Lean.Omega.LinearCombo"],[70,87,"Lean.Omega.Coeffs"],[97,98,"HSub.hSub"],[103,107,"Lean.Omega.LinearCombo.eval"],[110,111,"Eq"],[115,119,"Lean.Omega.LinearCombo.eval"],[122,123,"HSub.hSub"],[127,131,"Lean.Omega.LinearCombo.eval"]],"text":"Lean.Omega.LinearCombo.sub_eval (l₁ l₂ : Lean.Omega.LinearCombo) (v : Lean.Omega.Coeffs) :\n  (l₁ - l₂).eval v = l₁.eval v - l₂.eval v"}
 {"decl":"Lean.Omega.tidy_sat","refs":[[25,46,"Lean.Omega.Constraint"],[55,72,"Lean.Omega.Coeffs"],[81,85,"Lean.Omega.Constraint.sat'"],[90,91,"Eq"],[92,96,"Bool.true"],[103,128,"Lean.Omega.tidyConstraint"],[134,138,"Lean.Omega.Constraint.sat'"],[140,161,"Lean.Omega.tidyCoeffs"],[169,170,"Eq"],[171,175,"Bool.true"]],"text":"Lean.Omega.tidy_sat {s : Lean.Omega.Constraint} {x v : Lean.Omega.Coeffs} (w : s.sat' x v = true) :\n  (Lean.Omega.tidyConstraint s x).sat' (Lean.Omega.tidyCoeffs s x) v = true"}
 {"decl":"Lean.ParserDescr","refs":[],"text":"Lean.ParserDescr : Type"}
+{"decl":"Lean.SourceInfo","refs":[],"text":"Lean.SourceInfo : Type"}
+{"decl":"Lean.Syntax","refs":[],"text":"Lean.Syntax : Type"}
+{"decl":"Lean.mkAtom","refs":[[19,25,"String"],[29,40,"Lean.Syntax"]],"text":"Lean.mkAtom (val : String) : Lean.Syntax"}
 {"decl":"List","refs":[],"text":"List.{u} (α : Type u) : Type u"}
 {"decl":"Nat","refs":[],"text":"Nat : Type"}
 {"decl":"Nat.cast","refs":[[27,34,"NatCast"],[40,43,"Nat"]],"text":"Nat.cast.{u} {R : Type u} [NatCast R] : Nat → R"}
@@ -68,6 +76,7 @@
 {"decl":"Not","refs":[],"text":"Not (a : Prop) : Prop"}
 {"decl":"OfNat","refs":[[25,28,"Nat"]],"text":"OfNat.{u} (α : Type u) : Nat → Type u"}
 {"decl":"Option","refs":[],"text":"Option.{u} (α : Type u) : Type u"}
+{"decl":"autoParam","refs":[[37,48,"Lean.Syntax"]],"text":"autoParam.{u} (α : Sort u) (tactic : Lean.Syntax) : Sort u"}
 {"decl":"eq_self","refs":[[42,43,"Eq"],[47,48,"Eq"],[49,53,"True"]],"text":"eq_self.{u_1} {α : Sort u_1} (a : α) : (a = a) = True"}
 {"decl":"id","refs":[],"text":"id.{u} {α : Sort u} (a : α) : α"}
 {"decl":"instAddNat","refs":[[13,16,"Add"],[17,20,"Nat"]],"text":"instAddNat : Add Nat"}

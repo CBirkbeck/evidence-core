@@ -9,6 +9,9 @@ statuses, from evidence-core), then refined:
   through its body;
 * **meaning changed underneath** — written the same, but something its statement rests on changed
   (the rewritten dependencies are named);
+* **default changed** — the meaning is the same, but a tactic that fills one of its data arguments
+  changed (S3's note): a reader of the definition sees what is filled in when an argument is left
+  out;
 * **proof only** — the meaning is the same and only a proof somewhere in its closure changed: no
   re-reading follows. Told only when both datasets have the same content hasher (``ltb-content/1``
   since ``ltb-dataset/2``, semantic_hash's before): otherwise every content hash differs;
@@ -27,7 +30,7 @@ from .dataset import Dataset
 from .status import classify
 from . import records as evrec
 
-ORDER = ["statement", "body", "underneath", "added", "renamed", "removed", "proof"]
+ORDER = ["statement", "body", "underneath", "default", "added", "renamed", "removed", "proof"]
 
 
 @dataclass
@@ -64,7 +67,9 @@ def compare(new: Dataset, old: Dataset, scope_names: set[str] | None = None) -> 
             continue
         cls, extra = None, {}
         if s.state == "current":
-            if same_content and new.by_name[now].content != d.content:
+            if s.defaults_changed:
+                cls = "default"
+            elif same_content and new.by_name[now].content != d.content:
                 cls = "proof"
         elif s.state == "renamed":
             cls, extra = "renamed", {"was": d.name}

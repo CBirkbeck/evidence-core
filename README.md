@@ -16,8 +16,8 @@ with `git+https://github.com/LeanTrustBuilders/evidence-core@v0.17.0`.
 
 ## What it computes
 
-**Status of a record.** A record keeps the key of its subject when it was made: its name and two
-hashes. Against a dataset of the current code, it is:
+**Status of a record.** A record keeps the key of its subject when it was made: its name and three
+hashes (meaning, local, defaults). Against a dataset of the current code, it is:
 
 | status | meaning |
 |---|---|
@@ -34,6 +34,11 @@ The meaning and local hashes follow the rule that draws the `meaning` graph, so 
 underneath exactly when something in its `meaning` closure changed, and the members whose local
 hash changed are the ones to blame. The content hash decides no status; between two datasets it
 tells a declaration whose only change is a proof in its closure.
+
+**A default changed.** Whatever its status, a record notes (`Status.defaults_changed`) when a
+tactic that fills one of its subject's data arguments changed, as in `(μ : Measure α := by
+volume_tac)`. The tactic is not part of the meaning, so the status does not move; the defaults hash
+sees it.
 
 **Threads.** The records about a declaration read as threads: each review with the comments replying
 to it and the statuses about it. A problem or question is open until a status resolves it, and can be
@@ -90,7 +95,7 @@ being their store's to set. The policy's `imported` switch says whether their re
 - `claims`: what a library claims, from a store's list, `formalization.yaml` (with
   `pip install 'evidence-core[yaml]'`), Comparator configs and `@[claim]`;
 - `changes`: what changed between two datasets, as a returning reader needs it (statement, body,
-  underneath, proof only, renamed, added, removed);
+  underneath, default changed, proof only, renamed, added, removed);
 - `ledger`: provenance across builds, when each declaration's meaning last changed;
 - `analysis`: closures split into project and upstream, whose `sorry` it is, specifications,
   characterizations, domains and well-definedness, the scope of a claims-only page;

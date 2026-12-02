@@ -183,7 +183,7 @@ def graph_against_hash(old: Dataset, new: Dataset, hash: str = "meaning") -> Gra
 @dataclass
 class RuleComparison:
     """Two datasets of the same commit, extracted under two rules (for instance `ltb-dataset/0`'s
-    graph and the rule `ltb-meaning/1`): how their graphs differ along one notion."""
+    graph and the rule `ltb-meaning/1`, or that rule and `ltb-meaning/2`): how their graphs differ along one notion."""
 
     notion: str
     #: project declarations in both, and in one only (name lists)

@@ -138,18 +138,19 @@ def cmd_status(args) -> int:
     for r in _records(args.records):
         if r.get("kind") == "status":
             continue
-        s = st.classify(r.get("subject", {}), ds, old.get(r.get("subject", {}).get("commit", "")))
+        s = st.classify(r.get("subject", {}), ds, old.get(rec.key_commit(r)))
         counts[s.state] += 1
         rows.append({"id": r.get("id"), "kind": r.get("kind"), "subject": r["subject"]["name"],
                      "status": s.state, "now": s.decl.name if s.decl else None,
-                     "changed": s.changed})
+                     "changed": s.changed, "defaultsChanged": s.defaults_changed})
     if args.json:
         print(json.dumps({"counts": counts, "records": rows}, indent=1))
     else:
         for row in rows:
             extra = f" → {row['now']}" if row["now"] and row["now"] != row["subject"] else ""
             changed = f" (changed: {', '.join(row['changed'])})" if row["changed"] else ""
-            print(f"{row['status']:17} {row['kind']:7} {row['subject']}{extra}{changed}")
+            note = " (a default changed)" if row["defaultsChanged"] else ""
+            print(f"{row['status']:17} {row['kind']:7} {row['subject']}{extra}{changed}{note}")
         print(", ".join(f"{k}: {v}" for k, v in sorted(counts.items())))
     return 0
 

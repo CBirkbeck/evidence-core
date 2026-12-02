@@ -55,7 +55,8 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(A.commit, "A")
         self.assertEqual(B.commit, "B")
         self.assertEqual(set(A.notions()), {"statement", "meaning", "term", "source"})
-        self.assertEqual(A.hasher, {"meaning": "ltb-meaning/1", "local": "ltb-local/3", "content": "ltb-content/1"})
+        self.assertEqual(A.hasher, {"meaning": "ltb-meaning/2", "local": "ltb-local/4", "content": "ltb-content/1",
+                                    "defaults": "ltb-defaults/1"})
         self.assertEqual(A.content_hasher, "ltb-content/1")
 
     def test_closure(self):
@@ -134,13 +135,35 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(classify(dict(subject, name=F + "gone",
                                        hashes={"meaning": "0" * 16}), B).state, st.ORPHANED)
         self.assertEqual(classify(dict(subject, hashes={}), B).state, st.UNKNOWN)
-        self.assertEqual(subject["hasher"], {"meaning": "ltb-meaning/1", "local": "ltb-local/3"})
-        for other in ({"meaning": "ltb-meaning/2", "local": "ltb-local/3"},
-                      {"meaning": "ltb-meaning/1", "local": "ltb-local/4"},
-                      {"name": "ltb-meaning/1", "local": "ltb-local/3"}):   # another shape: another hasher
+        self.assertEqual(subject["hasher"], {"meaning": "ltb-meaning/2", "local": "ltb-local/4",
+                                             "defaults": "ltb-defaults/1"})
+        for other in ({"meaning": "ltb-meaning/1", "local": "ltb-local/4"},
+                      {"meaning": "ltb-meaning/2", "local": "ltb-local/3"},
+                      {"name": "ltb-meaning/2", "local": "ltb-local/4"}):   # another shape: another hasher
             self.assertEqual(classify(dict(subject, hasher=other), B).state, st.INCOMPARABLE, other)
         # A record leaves the content hash out: it takes no part in the status.
         self.assertNotIn("content", subject["hashes"])
+
+    def test_key_commit(self):
+        from evidence_core.records import key_commit
+        r = review("triple")
+        self.assertEqual(key_commit(r), "A")
+        # A record re-keyed under a new hasher keeps the commit it was made at; its hashes were taken
+        # at another, where the old dataset that names what changed is looked up.
+        self.assertEqual(key_commit(dict(r, migration={"from": "ltb-meaning/1", "hashes_from": "B"})), "B")
+
+    def test_defaults_changed(self):
+        # `bump`'s data default changed from A to B, its meaning did not: current, with the note.
+        bump = review("bump")["subject"]
+        s = classify(bump, B, old=A)
+        self.assertEqual((s.state, s.defaults_changed), (st.CURRENT, True))
+        # `Bounded`'s default proof changed: a proof, which no note follows; nor does anything else.
+        for name in ("Bounded", "triple", "double_zero", "triple_three"):
+            self.assertFalse(classify(review(name)["subject"], B, old=A).defaults_changed, name)
+        # Only by the same defaults hasher, and only when the key has a defaults hash.
+        self.assertFalse(classify(dict(bump, hasher=dict(bump["hasher"], defaults="ltb-defaults/0")), B).defaults_changed)
+        self.assertFalse(classify(dict(bump, hashes={k: v for k, v in bump["hashes"].items() if k != "defaults"}),
+                                  B).defaults_changed)
 
     def test_unavailable(self):
         self.assertEqual(B_PARTIAL.unavailable, {"Fixture", "Fixture.Uses"})
@@ -501,7 +524,8 @@ class CliTests(unittest.TestCase):
         # double_zero, double_triple, isDouble_double, double_two
         self.assertEqual(c["underneath"], 4)
         self.assertEqual(c["renamed"], 1)            # triple_three → triple_three'
-        self.assertEqual(c["proof"], 1)              # triple_two
+        self.assertEqual(c["proof"], 2)              # triple_two; Bounded, whose default proof changed
+        self.assertEqual(c["default"], 1)            # bump, whose data default changed
         self.assertEqual((c["added"], c["removed"]), (0, 0))
         self.assertTrue(out["comparable"])
 
@@ -509,7 +533,7 @@ class CliTests(unittest.TestCase):
         from evidence_core.changes import compare
         other = Dataset(root=A.root, meta=dict(A.meta, hasher=dict(A.hasher, content="ltb-content/0")),
                         decls=A.decls, by_name=A.by_name, by_meaning=A.by_meaning)
-        self.assertEqual(compare(B, A).summary["counts"]["proof"], 1)
+        self.assertEqual(compare(B, A).summary["counts"]["proof"], 2)
         ch = compare(B, other)
         self.assertEqual(ch.summary["counts"]["proof"], 0)
         self.assertFalse(ch.summary["proofsComparable"])

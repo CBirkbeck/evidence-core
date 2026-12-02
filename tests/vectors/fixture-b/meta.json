@@ -1,10 +1,18 @@
-{"toolchain": "leanprover/lean4:v4.35.0-rc2",
+{"toolchain": "leanprover/lean4:v4.37.0-rc1",
  "spec": "ltb-dataset/2",
- "producer": {"version": "0.12.0", "parts": 1, "name": "trust-extract"},
+ "producer": {"version": "0.15.0", "parts": 1, "name": "trust-extract"},
  "packages":
- [{"requires": ["TrustAnnotations", "lean4"], "name": "Fixture", "modules": 4},
-  {"requires": ["lean4"], "name": "TrustAnnotations", "modules": 6},
-  {"requires": [], "name": "lean4", "modules": 2374}],
+ [{"roots": ["Fixture"],
+   "requires": ["TrustAnnotations", "lean4"],
+   "project": true,
+   "name": "Fixture",
+   "modules": 4},
+  {"url": "https://github.com/LeanTrustBuilders/annotations",
+   "rev": "dd8b2bb5951cb2f6c7b9d4f93ac8a9bf5c5ed773",
+   "requires": ["lean4"],
+   "name": "TrustAnnotations",
+   "modules": 6},
+  {"requires": [], "name": "lean4", "modules": 2484}],
  "modules": {"file": "modules.jsonl", "count": 4},
  "library":
  {"unavailable": [],
@@ -14,11 +22,12 @@
   "dirty": false,
   "commit": "B"},
  "lean":
- {"version": "4.35.0-rc2",
-  "githash": "11acb17ec6b07a8f9e9173e6845197929540936b"},
+ {"version": "4.37.0-rc1",
+  "githash": "0b77e12952ad39077d80d8bd6b66d601f225c321"},
  "hasher":
- {"meaning": "ltb-meaning/1",
-  "local": "ltb-local/3",
+ {"meaning": "ltb-meaning/2",
+  "local": "ltb-local/4",
+  "defaults": "ltb-defaults/1",
   "content": "ltb-content/1"},
  "facets":
  [{"schema": "docstring/1",
@@ -26,19 +35,19 @@
    "file": "facets/docstring.jsonl",
    "description":
    "the declaration's docstring, verbatim (project nodes, and upstream nodes unless the extractor ran with --no-upstream-docs)",
-   "count": 55},
+   "count": 64},
   {"schema": "source/1",
    "name": "source",
    "file": "facets/source.jsonl",
    "description":
    "where the declaration is written: path relative to the project root, start and end as [line, column] (lines 1-based, columns in UTF-16 code units, 0-based), and the keyword it is written with",
-   "count": 21},
+   "count": 23},
   {"schema": "axioms/1",
    "name": "axioms",
    "file": "facets/axioms.jsonl",
    "description":
    "the axioms the declaration depends on, transitively, and whether `sorryAx` is among them",
-   "count": 21},
+   "count": 23},
   {"schema": "annotation/2",
    "name": "annotation.characterization",
    "file": "facets/annotation.characterization.jsonl",
@@ -80,36 +89,36 @@
    "file": "facets/signature.jsonl",
    "description":
    "every node's signature as Lean prints it (`name (x : α) … : β`), for hovers; with `refs`, as in the statement facet",
-   "count": 111},
+   "count": 120},
   {"schema": "statement/1",
    "name": "statement",
    "file": "facets/statement.jsonl",
    "description":
    "the declaration's statement taken apart: its binders (name, pretty-printed type, role: type, variable, hypothesis or instance), the conclusion under them, and for a definition its body, for a structure its fields, for another inductive type its constructors; pretty-printed by Lean, `⋯` marking what a bounded printer cut; with each text, `refs`: the span and name of each constant it names, and with each binder the `head` constant of its type. Project nodes, and with an upstream closure the upstream nodes it reached that are not proofs",
-   "count": 21}],
+   "count": 23}],
  "edges":
  [{"name": "statement",
    "format": "i32le-pairs",
    "file": "edges/statement.bin",
    "description":
-   "the declarations the declaration's type mentions, proofs erased, looking through helpers (rule ltb-meaning/1)",
-   "count": 78},
+   "the declarations the declaration's type mentions, proofs erased, looking through helpers (rule ltb-meaning/2)",
+   "count": 79},
   {"name": "meaning",
    "format": "i32le-pairs",
    "file": "edges/meaning.bin",
    "description":
-   "what the declaration means, under the rule ltb-meaning/1: the declarations its content mentions, proofs erased everywhere, looking through helpers. A proof's content is its statement; a definition's, its statement and value; an inductive type's, its type and constructors. The closure over these edges is what coverage is computed over, and what the meaning hash covers",
-   "count": 111},
+   "what the declaration means, under the rule ltb-meaning/2: the declarations its content mentions, proofs erased everywhere, looking through helpers. A proof's content is its statement; a definition's, its statement and value; an inductive type's, its type and constructors. The closure over these edges is what coverage is computed over, and what the meaning hash covers",
+   "count": 127},
   {"name": "term",
    "format": "i32le-pairs",
    "file": "edges/term.bin",
    "description":
    "the type and the whole value, proofs included, restricted to targets that are nodes",
-   "count": 448},
+   "count": 480},
   {"name": "source",
    "format": "i32le-pairs",
    "file": "edges/source.bin",
    "description":
    "what the declaration's source needs that its elaborated term does not mention: the coercion instances it relies on, and for a notation what it expands to",
    "count": 1}],
- "counts": {"upstream": 90, "project": 21, "nodes": 111}}
+ "counts": {"upstream": 97, "project": 23, "nodes": 120}}

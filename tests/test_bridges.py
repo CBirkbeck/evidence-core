@@ -113,6 +113,21 @@ class RootsTests(unittest.TestCase):
         # B rewrites `double`, under `double_zero`, `double_triple`, … (stale underneath)
         self.assertIn(F + "double", br.roots(A, B))
         self.assertEqual(br.roots(A, B, {"lean4"}), [])
+        self.assertEqual(br.roots(A, B, changed="meaning"), br.roots(A, B))  # its upstream did not change
+
+    def test_roots_by_meaning_reach_what_was_rewritten_deeper(self):
+        # `p` uses `Module` directly; Mathlib rewrote something under `Module`, which the library's
+        # datasets, extracted without an upstream closure, do not hold: `Module`'s meaning changed, its
+        # local hash did not.
+        def version(k: int) -> Dataset:
+            return tiny([("p", "Lib", f"p{k}", "lp"), ("Module", "mathlib", f"m{k}", "lm"),
+                         ("Nat", "lean4", "n", "ln")], [("p", "Module"), ("p", "Nat")], upstream=False)
+        old, new = version(1), version(2)
+        self.assertEqual(br.roots(old, new), [])
+        self.assertEqual(br.roots(old, new, changed="meaning"), ["Module"])
+        self.assertEqual(br.roots(old, new, {"lean4"}, changed="meaning"), [])
+        with self.assertRaises(ValueError):
+            br.roots(old, new, changed="content")
 
     def test_past_what_the_library_uses_directly(self):
         # `p` uses `Module` directly; Mathlib rewrote `D` under it: `Module`'s meaning changed, its

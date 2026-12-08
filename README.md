@@ -56,7 +56,9 @@ bridges dataset's goals with what proves or refutes each, `bridges.open_goals` t
 `bridges.verify_carry` checks a carry against the dataset it cites, `bridges.plan` lists the carries a
 bridges dataset justifies for a store's records, and `bridges.roots` what needs a bridge after a
 library's update, deeper than the library's direct dependencies when its two datasets have an
-upstream closure. Carries are made by a bot (`by.kind` `bot`), the store's `carrier`, and by nothing
+upstream closure (without one, `changed="meaning"` also takes the upstream declarations whose meaning
+changed, from which a cone reaches what was rewritten deeper than the library's dataset goes).
+Carries are made by a bot (`by.kind` `bot`), the store's `carrier`, and by nothing
 else.
 
 **Threads.** The records about a declaration read as threads: each review with the comments replying

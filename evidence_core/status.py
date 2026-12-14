@@ -112,9 +112,13 @@ def defaults_changed(subject: dict, dataset: Dataset, decl: Decl) -> bool:
 
 def changed_underneath(name: str, new: Dataset, old: Dataset, notion: str = "meaning") -> list[str]:
     """The declarations in ``name``'s old closure that were rewritten (local hash changed) or
-    removed between ``old`` and ``new``: the causes of a ``stale-underneath`` status."""
+    removed between ``old`` and ``new``: the causes of a ``stale-underneath`` status. When both
+    datasets have an upstream closure, the closure goes past the declarations the project uses
+    directly, so a definition rewritten deeper in a dependency is among them. When only the old one
+    has it, the closure stops there: what lies deeper would read as removed."""
     out = []
-    for d in old.closure(name, notion, include_self=False):
+    deep = old.has_upstream(notion) and new.has_upstream(notion)
+    for d in old.closure(name, notion, include_self=False, upstream=deep):
         now = new.by_name.get(d.name)
         if now is None:
             out.append(d.name)

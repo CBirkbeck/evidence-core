@@ -132,14 +132,17 @@ LEAN_IMPLEMENTATION = ("Lean.",)
 
 
 def is_metaprogram(ds: Dataset, name: str) -> bool:
-    return any(d.module.startswith(LEAN_IMPLEMENTATION) for d in ds.closure(name, "meaning", include_self=False))
+    return any(d.module.startswith(LEAN_IMPLEMENTATION)
+               for d in ds.closure(name, "meaning", include_self=False, upstream=True))
 
 
 def roots(old: Dataset, new: Dataset, packages: set[str] | None = None, metaprograms: bool = False) -> list[str]:
     """What needs a bridge after a library's update from ``old`` to ``new`` (two of its datasets): the
     declarations rewritten (local hash changed) in the old meaning closures of the project
-    declarations stale underneath, kept to ``packages`` when given (``mathlib``, ``lean4``). A
-    declaration removed has nothing to bridge to, and is left out. So are the metaprograms, unless
+    declarations stale underneath, kept to ``packages`` when given (``mathlib``, ``lean4``). When both
+    datasets have an upstream closure, those closures go past the declarations the library uses
+    directly, so a definition rewritten deeper in a dependency is found too. A declaration removed has
+    nothing to bridge to, and is left out. So are the metaprograms, unless
     ``metaprograms``: what Lean's implementation rewrote under a tactic is no mathematics to carry a
     review across."""
     from .status import changed_underneath

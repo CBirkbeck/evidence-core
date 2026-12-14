@@ -88,11 +88,50 @@ class RestoredTests(unittest.TestCase):
         self.assertTrue(any("not both" in e for e in validate(rec.with_id(dict(c, via=both)))))
 
 
+def tiny(nodes: list[tuple], edges: list[tuple[str, str]], upstream: bool = True) -> Dataset:
+    """A dataset in memory: ``nodes`` (name, package, meaning, local), project when the package is `Lib`,
+    and meaning ``edges``; those from an upstream node are its own (`upstream-meaning`), dropped
+    without ``upstream``, as in an extraction without an upstream closure."""
+    from evidence_core.dataset import Decl
+    decls = [Decl(id=i, name=n, module="M", package=p, scope="project" if p == "Lib" else "upstream",
+                  kind="definition", is_prop=False, meaning=m, content=None, local=loc)
+             for i, (n, p, m, loc) in enumerate(nodes)]
+    by = {d.name: d for d in decls}
+    adj: dict[str, dict[int, list[int]]] = {"meaning": {}, "upstream-meaning": {}}
+    for a, b in edges:
+        notion = "meaning" if by[a].is_project else "upstream-meaning"
+        adj[notion].setdefault(by[a].id, []).append(by[b].id)
+    if not upstream:
+        del adj["upstream-meaning"]
+    meta = {"hasher": {"meaning": "ltb-meaning/2", "local": "ltb-local/4"},
+            "edges": [{"name": n, "format": "i32le-pairs"} for n in adj]}
+    return Dataset(root=Path("."), meta=meta, decls=decls, by_name=by, by_meaning={}, _edges=adj)
+
+
 class RootsTests(unittest.TestCase):
     def test_what_needs_a_bridge(self):
         # B rewrites `double`, under `double_zero`, `double_triple`, … (stale underneath)
         self.assertIn(F + "double", br.roots(A, B))
         self.assertEqual(br.roots(A, B, {"lean4"}), [])
+
+    def test_past_what_the_library_uses_directly(self):
+        # `p` uses `Module` directly; Mathlib rewrote `D` under it: `Module`'s meaning changed, its
+        # local hash did not. With an upstream closure, `D` is in `p`'s closure.
+        def version(k: int, upstream: bool = True) -> Dataset:
+            return tiny([("p", "Lib", f"p{k}", "lp"), ("Module", "mathlib", f"m{k}", "lm"),
+                         ("D", "mathlib", f"d{k}", f"ld{k}"), ("Nat", "lean4", "n", "ln")],
+                        [("p", "Module"), ("p", "Nat"), ("Module", "D")], upstream)
+        old, new = version(1), version(2)
+        self.assertEqual([d.name for d in old.closure("p", include_self=False)], ["Module", "Nat"])
+        self.assertEqual([d.name for d in old.closure("p", include_self=False, upstream=True)],
+                         ["Module", "Nat", "D"])
+        self.assertEqual(st.changed_underneath("p", new, old), ["D"])
+        self.assertEqual(br.roots(old, new), ["D"])
+        self.assertEqual(br.roots(old, new, {"lean4"}), [])
+        # without the closure on either side, nothing past `Module`: deeper would read as removed
+        for o, n in ((version(1, False), new), (old, version(2, False))):
+            self.assertEqual(st.changed_underneath("p", n, o), [])
+            self.assertEqual(br.roots(o, n), [])
 
 
 class CarryTests(unittest.TestCase):

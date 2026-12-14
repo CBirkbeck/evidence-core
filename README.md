@@ -32,8 +32,10 @@ hashes (meaning, local, defaults). Against a dataset of the current code, it is:
 
 The meaning and local hashes follow the rule that draws the `meaning` graph, so a record is stale
 underneath exactly when something in its `meaning` closure changed, and the members whose local
-hash changed are the ones to blame. The content hash decides no status; between two datasets it
-tells a declaration whose only change is a proof in its closure.
+hash changed are the ones to blame. When both datasets have an upstream closure (trust-extract
+`--upstream-closure`), that closure goes past the declarations the library uses directly, so a
+definition rewritten deeper in a dependency is named too. The content hash decides no status;
+between two datasets it tells a declaration whose only change is a proof in its closure.
 
 **A default changed.** Whatever its status, a record notes (`Status.defaults_changed`) when a
 tactic that fills one of its subject's data arguments changed, as in `(μ : Measure α := by
@@ -53,7 +55,8 @@ carry's key, held in the record's own store; `Status.carry` is that carry. `brid
 bridges dataset's goals with what proves or refutes each, `bridges.open_goals` the open ones,
 `bridges.verify_carry` checks a carry against the dataset it cites, `bridges.plan` lists the carries a
 bridges dataset justifies for a store's records, and `bridges.roots` what needs a bridge after a
-library's update. Carries are made by a bot (`by.kind` `bot`), the store's `carrier`, and by nothing
+library's update, deeper than the library's direct dependencies when its two datasets have an
+upstream closure. Carries are made by a bot (`by.kind` `bot`), the store's `carrier`, and by nothing
 else.
 
 **Threads.** The records about a declaration read as threads: each review with the comments replying

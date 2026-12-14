@@ -147,20 +147,31 @@ class Dataset:
             return []
         return [self.decls[t].name for t in self.edges(notion).get(d.id, [])]
 
-    def closure(self, name: str, notion: str = "meaning", include_self: bool = True) -> list[Decl]:
-        """Every node reachable from ``name`` along ``notion`` edges, in breadth-first order."""
+    def has_upstream(self, notion: str) -> bool:
+        """Whether the upstream declarations have ``notion`` edges of their own (`upstream-<notion>`), as in
+        a dataset extracted with an upstream closure (trust-extract `--upstream-closure`)."""
+        return "upstream-" + notion in self.notions()
+
+    def closure(self, name: str, notion: str = "meaning", include_self: bool = True,
+                upstream: bool = False) -> list[Decl]:
+        """Every node reachable from ``name`` along ``notion`` edges, in breadth-first order. With
+        ``upstream``, also along the upstream declarations' own edges when the dataset has them: past the
+        declarations the project uses directly, into what they rest on."""
         start = self.by_name.get(name)
         if start is None:
             return []
-        adj = self.edges(notion)
+        adjs = [self.edges(notion)]
+        if upstream and self.has_upstream(notion):
+            adjs.append(self.edges("upstream-" + notion))
         seen = {start.id}
         order = [start.id]
         k = 0
         while k < len(order):
-            for t in adj.get(order[k], []):
-                if t not in seen:
-                    seen.add(t)
-                    order.append(t)
+            for adj in adjs:
+                for t in adj.get(order[k], []):
+                    if t not in seen:
+                        seen.add(t)
+                        order.append(t)
             k += 1
         nodes = [self.decls[i] for i in order]
         return nodes if include_self else nodes[1:]
